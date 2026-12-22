@@ -23,6 +23,7 @@ mod dictation_processing;
 mod extra_shortcuts;
 mod hotkeys;
 mod labs;
+mod llm_cleanup;
 mod meeting_folder;
 mod meetings;
 mod microphone_key;
@@ -39,7 +40,7 @@ mod typing_speed;
 #[cfg(hex_capture)]
 pub use capture::*;
 pub use chinese::{ChineseScript, chinese_script, cjk_spacing};
-pub(crate) use dictation_defaults::clean_up_may_run;
+pub(crate) use dictation_defaults::clean_up_supported_for_settings;
 pub use dictation_defaults::{
     clean_up_may_run_now, clean_up_what_i_say, learn_from_corrections, screen_vocabulary,
 };
@@ -49,6 +50,7 @@ pub use dictation_processing::{
 pub use extra_shortcuts::*;
 pub use hotkeys::*;
 pub use labs::*;
+pub use llm_cleanup::{LlmCleanupMode, LlmCleanupSettings, llm_cleanup_settings};
 pub use meeting_folder::default_meeting_output_folder;
 pub use meetings::*;
 #[cfg_attr(not(target_os = "macos"), allow(unused_imports))]
@@ -372,6 +374,9 @@ pub struct AppSettings {
     pub cjk_spacing: bool,
     #[serde(default = "dictation_defaults::default_clean_up_what_i_say")]
     pub clean_up_what_i_say: bool,
+    /// Optional Level 2 OpenAI-compatible LLM post-processor for dictation cleanup.
+    #[serde(default)]
+    pub llm_cleanup: LlmCleanupSettings,
     #[serde(default = "dictation_defaults::default_screen_vocabulary")]
     pub screen_vocabulary: bool,
     #[serde(default = "dictation_defaults::default_learn_from_corrections")]
@@ -540,6 +545,7 @@ impl Default for AppSettings {
             chinese_script: ChineseScript::default(),
             cjk_spacing: chinese::default_cjk_spacing(),
             clean_up_what_i_say: dictation_defaults::default_clean_up_what_i_say(),
+            llm_cleanup: LlmCleanupSettings::default(),
             screen_vocabulary: dictation_defaults::default_screen_vocabulary(),
             learn_from_corrections: dictation_defaults::default_learn_from_corrections(),
             transcription_device: TranscriptionDevice::Auto,
@@ -981,6 +987,7 @@ impl AppSettings {
         );
         chinese::apply_chinese_output(self.chinese_script, self.cjk_spacing);
         dictation_defaults::apply_dictation_defaults(self);
+        llm_cleanup::apply_llm_cleanup(&self.llm_cleanup);
         crate::dictation::vocabulary::apply(&self.vocabulary, self.vocabulary_boost);
     }
 

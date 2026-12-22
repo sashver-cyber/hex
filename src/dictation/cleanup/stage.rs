@@ -84,6 +84,17 @@ pub(crate) fn wanted(lab: bool, text: &str, dictation: &Dictation<'_>) -> bool {
         && !text.trim().is_empty()
 }
 
+/// Whether Level 1 Russian cleanup runs on this dictation.
+pub(crate) fn wanted_russian(lab: bool, text: &str, dictation: &Dictation<'_>) -> bool {
+    lab && crate::dictation::ru_cleanup::applies_to_dictation(
+        dictation.language,
+        dictation.heard,
+        text,
+    ) && dictation.style != Some(DictationStyle::Verbatim)
+        && !dictation.cancelled.load(Ordering::Acquire)
+        && !text.trim().is_empty()
+}
+
 /// The step for one dictation: the words to paste and, when Clean up what I
 /// say ran, the observation History and the live log record.
 pub(crate) fn stage(
@@ -91,16 +102,32 @@ pub(crate) fn stage(
     text: &str,
     dictation: &Dictation<'_>,
 ) -> (String, Option<ProcessingObservation>) {
-    if !wanted(enabled, text, dictation) {
-        return (text.to_owned(), skipped_on_detect(enabled, text, dictation));
+    if wanted(enabled, text, dictation) {
+        return super::v2::clean(
+            text,
+            dictation.model,
+            dictation.style,
+            dictation.vocabulary,
+            dictation.screen_terms,
+        );
     }
-    super::v2::clean(
-        text,
-        dictation.model,
-        dictation.style,
-        dictation.vocabulary,
-        dictation.screen_terms,
-    )
+    if wanted_russian(enabled, text, dictation) {
+        let started = std::time::Instant::now();
+        let cleaned = crate::dictation::ru_cleanup::apply(text);
+        if let Some((llm_text, llm_obs)) =
+            crate::dictation::llm_cleanup::stage(&cleaned, dictation.cancelled)
+        {
+            return (llm_text, Some(llm_obs));
+        }
+        let observation = ProcessingObservation {
+            profile: crate::dictation::ru_cleanup::PROFILE.into(),
+            latency_ms: started.elapsed().as_millis() as u64,
+            model: None,
+            fallback: None,
+        };
+        return (cleaned, Some(observation));
+    }
+    (text.to_owned(), skipped_on_detect(enabled, text, dictation))
 }
 
 /// The reason History gives an Auto dictation left as heard because its
@@ -381,5 +408,33 @@ mod tests {
         assert_eq!(text, "So we go");
         assert_eq!(observation.unwrap().fallback, None);
         super::super::v2::stand_in(None);
+    }
+
+    #[test]
+    fn russian_dictation_runs_level1_cleanup_in_stage() {
+        let live = AtomicBool::new(false);
+        let said = "Э-э, я я купил двадцать пять яблок.";
+        let (text, obs) = stage(true, said, &dictation("ru", &live));
+        assert_eq!(text, "Я купил 25 яблок.");
+        assert_eq!(obs.unwrap().profile, crate::dictation::ru_cleanup::PROFILE);
+
+        // Auto with Cyrillic text (and no heard language) also runs Russian cleanup.
+        let (auto_text, auto_obs) = stage(true, said, &dictation("auto", &live));
+        assert_eq!(auto_text, "Я купил 25 яблок.");
+        assert_eq!(
+            auto_obs.unwrap().profile,
+            crate::dictation::ru_cleanup::PROFILE
+        );
+
+        // Verbatim and disabled leave Russian untouched.
+        let verbatim = Dictation {
+            style: Some(DictationStyle::Verbatim),
+            ..dictation("ru", &live)
+        };
+        assert_eq!(stage(true, said, &verbatim), (said.to_owned(), None));
+        assert_eq!(
+            stage(false, said, &dictation("ru", &live)),
+            (said.to_owned(), None)
+        );
     }
 }

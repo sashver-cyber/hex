@@ -52,10 +52,36 @@ const CHEVRON_HANG: f32 = 5.0;
 /// The Try input's height, the kit's regular field.
 const TRY_FIELD: f32 = 28.0;
 
+/// Editable draft fields for Level 2 LLM cleanup settings in Output › Cleanup.
+#[derive(Default)]
+pub(super) struct LlmCleanupDraft {
+    pub(super) base_url: TextEdit,
+    pub(super) model: TextEdit,
+    pub(super) api_key: TextEdit,
+    pub(super) timeout_ms: TextEdit,
+    pub(super) min_words: TextEdit,
+    pub(super) saved: bool,
+}
+
+impl LlmCleanupDraft {
+    pub(super) fn from_settings(cfg: &crate::app_settings::LlmCleanupSettings) -> Self {
+        Self {
+            base_url: TextEdit::new(cfg.base_url.clone()),
+            model: TextEdit::new(cfg.model.clone()),
+            api_key: TextEdit::new(cfg.api_key.clone().unwrap_or_default()),
+            timeout_ms: TextEdit::new(cfg.timeout_ms.to_string()),
+            min_words: TextEdit::new(cfg.min_words.to_string()),
+            saved: false,
+        }
+    }
+}
+
 #[derive(Default)]
 pub(super) struct OutputPane {
     /// The Try field's sentence.
     pub(super) trial: TextEdit,
+    /// Draft fields for Level 2 LLM cleanup endpoint/model/key/timeout.
+    pub(super) llm_draft: LlmCleanupDraft,
     /// Edit with agent copied its prompt, until the pane is left.
     pub(super) prompt_copied: bool,
     /// The Try sentence Labs › Fix results in Output's Fix this copied a
@@ -72,9 +98,10 @@ pub(super) struct OutputPane {
 }
 
 impl OutputPane {
-    /// The pane for a window, its examples in a fresh order.
-    pub(super) fn shuffled() -> Self {
+    /// The pane for a window, its examples in a fresh order and LLM draft synced.
+    pub(super) fn shuffled(cfg: &crate::app_settings::LlmCleanupSettings) -> Self {
         Self {
+            llm_draft: LlmCleanupDraft::from_settings(cfg),
             order: examples::Order::shuffled(),
             ..Self::default()
         }

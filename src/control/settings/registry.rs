@@ -297,6 +297,49 @@ pub(super) const KEYS: &[Key] = &[
         "Clean up English dictations on this computer: removes ums, repeats, and spoken self-corrections and writes spoken numbers, emails, and links as text; on by default",
     ),
     key(
+        "llm_cleanup.enabled",
+        Kind::Bool,
+        "Enable optional Level 2 OpenAI-compatible LLM post-processing for dictation cleanup; off by default",
+    ),
+    key(
+        "llm_cleanup.mode",
+        Kind::Choice(&["clean", "concise"]),
+        "Level 2 LLM cleanup mode: clean (careful proofreading) or concise (shorter and more precise, default)",
+    ),
+    key(
+        "llm_cleanup.min_words",
+        Kind::Integer { min: 0, max: 100 },
+        "Skip Level 2 LLM calls for dictations shorter than this many words (0 never skips); 8 by default",
+    ),
+    key(
+        "llm_cleanup.base_url",
+        Kind::Text,
+        "Base URL of an OpenAI-compatible API endpoint for Level 2 LLM cleanup (e.g. http://127.0.0.1:8080/v1)",
+    ),
+    optional(
+        "llm_cleanup.api_key",
+        Kind::Text,
+        "Optional API key for Level 2 LLM cleanup; falls back to HEX_LLM_API_KEY, OPENAI_API_KEY, or GEMINI_API_KEY",
+    ),
+    key(
+        "llm_cleanup.model",
+        Kind::Text,
+        "Model identifier sent to the Level 2 LLM cleanup endpoint",
+    ),
+    key(
+        "llm_cleanup.timeout_ms",
+        Kind::Integer {
+            min: 100,
+            max: 60_000,
+        },
+        "Hard timeout in milliseconds for Level 2 LLM cleanup requests before falling back to Level 1; 3000 by default",
+    ),
+    optional(
+        "llm_cleanup.system_prompt",
+        Kind::Text,
+        "Optional custom system prompt for Level 2 LLM cleanup; uses the built-in Russian dictation prompt when unset",
+    ),
+    key(
         "screen_vocabulary",
         Kind::Bool,
         "Use names and terms visible in the focused window as temporary vocabulary for each dictation; on by default (macOS)",

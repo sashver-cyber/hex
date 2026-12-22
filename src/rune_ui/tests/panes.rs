@@ -192,10 +192,19 @@ fn clean_up_says_why_it_cannot_run_and_disables_its_switch() {
         "Your model doesn't say which language it heard. Set Language to English to use it",
     );
 
-    // Russian, with a keyboard layout on Auto: a model that reports its
+    // Russian is supported by Level 1 cleanup, so the switch stays active and toggles.
+    rt.state.settings.transcription.language = "ru".into();
+    refresh(&mut rt);
+    assert_eq!(note(&rt), None);
+    tap(&mut rt, "clean-up-what-i-say");
+    assert!(!rt.state.settings.clean_up_what_i_say);
+    tap(&mut rt, "clean-up-what-i-say");
+    assert!(rt.state.settings.clean_up_what_i_say);
+
+    // French, with a keyboard layout on Auto: a model that reports its
     // language lets that layout's dictations be cleaned, so nothing is said
     // while switching is on (#3767).
-    rt.state.settings.transcription.language = "ru".into();
+    rt.state.settings.transcription.language = "fr".into();
     let layout = crate::app_settings::KeyboardModelChoice {
         model: TranscriptionModelId::Qwen3Asr17B,
         language: "auto".into(),
@@ -208,7 +217,7 @@ fn clean_up_says_why_it_cannot_run_and_disables_its_switch() {
     refresh(&mut rt);
     assert_eq!(note(&rt), None);
     rt.state.settings.keyboard_model_switching.enabled = false;
-    blocked(&mut rt, "Only works in English. Your language is Russian");
+    blocked(&mut rt, "Only works in English. Your language is French");
     rt.state.settings.transcription.language = "auto".into();
 
     // A person trying to turn it on needs the same explanation.

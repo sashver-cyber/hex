@@ -53,12 +53,25 @@ fn any_english_configured(settings: &AppSettings) -> bool {
     speech_choices(settings).any(|(_, language)| crate::dictation::cleanup::applies_to(language))
 }
 
-/// Whether Clean up what I say may run on some dictation: English is
-/// configured, or a choice is Auto on a model that reports the language it
-/// heard. The Output pane asks this of its settings, so a language changed
-/// there reads honestly before any save.
+/// Whether any configured dictation language is Russian (handled by Level 1
+/// deterministic cleanup, no English ONNX tagger required).
+fn any_russian_configured(settings: &AppSettings) -> bool {
+    speech_choices(settings).any(|(_, language)| crate::dictation::ru_cleanup::applies_to(language))
+}
+
+/// Whether the English on-device cleanup tagger may run on some dictation:
+/// English is configured, or a choice is Auto on a model that reports the
+/// language it heard. Used to decide whether to download/warm the English
+/// tagger model.
 pub(crate) fn clean_up_may_run(settings: &AppSettings) -> bool {
     any_english_configured(settings) || any_auto_reporting_language(settings)
+}
+
+/// Whether "Clean up what I say" is available in the UI for these settings:
+/// English (on-device tagger), Auto on a language-reporting model, or Russian
+/// (Level 1 deterministic cleanup + optional Level 2 LLM).
+pub(crate) fn clean_up_supported_for_settings(settings: &AppSettings) -> bool {
+    clean_up_may_run(settings) || any_russian_configured(settings)
 }
 
 /// Whether a speech choice is Auto on a model that says which language it

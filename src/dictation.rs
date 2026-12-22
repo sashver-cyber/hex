@@ -32,6 +32,7 @@ pub(crate) mod italian_cleanup;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) mod listener_wake;
 pub(crate) mod live_text;
+pub(crate) mod llm_cleanup;
 #[cfg_attr(target_os = "macos", allow(dead_code))]
 pub(crate) mod modes;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -49,6 +50,7 @@ pub(crate) mod processor;
 pub(crate) mod prompt_rewrite;
 mod release_tail;
 pub(crate) mod repeats;
+pub(crate) mod ru_cleanup;
 #[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
 pub(crate) mod screen_vocabulary;
 pub(crate) mod service;

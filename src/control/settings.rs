@@ -1134,6 +1134,11 @@ mod tests {
                 recording_indicator_display: Some(r"\\.\DISPLAY2".into()),
                 ..Default::default()
             },
+            llm_cleanup: crate::app_settings::LlmCleanupSettings {
+                api_key: Some("test-key".into()),
+                system_prompt: Some("test prompt".into()),
+                ..Default::default()
+            },
             ..Default::default()
         };
         let json = serde_json::to_value(settings).unwrap();
